@@ -1,6 +1,7 @@
 package cn.crossdesk.mobile;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.view.*;
 import android.widget.*;
@@ -28,6 +29,9 @@ final class SessionControls extends FrameLayout {
     private LinearLayout menu;
     private final RemoteKeyboard keyboard;
     private final IntConsumer keyboardInsetChanged;
+    private final SharedPreferences preferences;
+    private float cursorScale = 1;
+    private static final float[] CURSOR_SCALES = {0.75f, 1f, 1.5f};
     private VirtualMouseBar mouseBar;
     private boolean mouseVisible = true, pictureInPicture;
     private ScrollView menuScroll;
@@ -70,6 +74,8 @@ final class SessionControls extends FrameLayout {
     SessionControls(Context context,MobileUi ui,IntConsumer keyboardInsetChanged,Actions actions){
         super(context);this.ui=ui;this.actions=actions;
         this.keyboardInsetChanged = keyboardInsetChanged;
+        preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        cursorScale = CURSOR_SCALES[Math.max(0, Math.min(CURSOR_SCALES.length - 1, preferences.getInt("cursorSize", 1)))];
         keyboard=new RemoteKeyboard(context,ui,actions,()->{requestLayout();positionMouse();});
         addView(keyboard,new LayoutParams(-1,ui.dp(44),Gravity.BOTTOM));
         // This container must remain transparent to remote touch outside its controls.
@@ -134,6 +140,25 @@ final class SessionControls extends FrameLayout {
         gameSession = session;
         gameVideo = video;
         video.setStreamFrameRate(settings.applied.frameRate);
+        video.setCursorScale(cursorScale);
+    }
+    private int cursorSizeIndex() {
+        for (int i = 0; i < CURSOR_SCALES.length; i++) if (Float.compare(CURSOR_SCALES[i], cursorScale) == 0) return i;
+        return 1;
+    }
+    private void chooseCursorSize() {
+        if (gameVideo == null) return;
+        new android.app.AlertDialog.Builder(getContext())
+            .setTitle(L10n.tr("鼠标光标大小"))
+            .setSingleChoiceItems(new String[]{L10n.tr("小"), L10n.tr("中"), L10n.tr("大")}, cursorSizeIndex(),
+                (dialog, index) -> {
+                    dialog.dismiss();
+                    cursorScale = CURSOR_SCALES[index];
+                    preferences.edit().putInt("cursorSize", index).apply();
+                    gameVideo.setCursorScale(cursorScale);
+                })
+            .setNegativeButton(L10n.tr("取消"), null)
+            .show();
     }
     private void toggleNativeTouch() {
         gameVideo.setNativeTouch(!gameVideo.nativeTouchEnabled());
@@ -259,9 +284,9 @@ final class SessionControls extends FrameLayout {
             scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_INSET);body.setPadding(0,0,ui.dp(6),0);
         }
         if(page.equals("controls")){
-            String[] labels={L10n.tr("键盘"),mouseVisible?L10n.tr("收起鼠标"):L10n.tr("虚拟鼠标"),relative?L10n.tr("相对鼠标"):L10n.tr("绝对鼠标"),L10n.tr("显示器"),L10n.tr("画面设置"),muted?L10n.tr("静音"):L10n.tr("声音"),L10n.tr("发送文件"),L10n.tr("网络状态"),"Ctrl+Alt+Del",L10n.tr("剪贴板"),L10n.tr("隐私屏"),L10n.tr(gameActive?"退出游戏模式":"游戏模式"),L10n.tr("原生触控")};
-            String[] icons={"keyboard","mouse","mouse","display","sliders","audio","folder","chart","lock","clipboard","eye","gamepad","mouse"};
-            Runnable[] clicks={()->{closeMenu();toggleKeyboard();},this::toggleMouse,actions::mouse,actions::display,()->openMenu("video"),actions::mute,actions::sendFile,()->openMenu("network"),actions::secureAttention,actions::clipboard,actions::togglePrivacy,this::toggleGame,this::toggleNativeTouch};
+            String[] labels={L10n.tr("键盘"),mouseVisible?L10n.tr("收起鼠标"):L10n.tr("虚拟鼠标"),relative?L10n.tr("相对鼠标"):L10n.tr("绝对鼠标"),L10n.tr("显示器"),L10n.tr("画面设置"),muted?L10n.tr("静音"):L10n.tr("声音"),L10n.tr("发送文件"),L10n.tr("网络状态"),"Ctrl+Alt+Del",L10n.tr("剪贴板"),L10n.tr("隐私屏"),L10n.tr(gameActive?"退出游戏模式":"游戏模式"),L10n.tr("原生触控"),L10n.tr("光标大小")};
+            String[] icons={"keyboard","mouse","mouse","display","sliders","audio","folder","chart","lock","clipboard","eye","gamepad","mouse","mouse"};
+            Runnable[] clicks={()->{closeMenu();toggleKeyboard();},this::toggleMouse,actions::mouse,actions::display,()->openMenu("video"),actions::mute,actions::sendFile,()->openMenu("network"),actions::secureAttention,actions::clipboard,actions::togglePrivacy,this::toggleGame,this::toggleNativeTouch,this::chooseCursorSize};
             menuColumns=controlColumns();
             java.util.List<Integer> visibleControls=new java.util.ArrayList<>();
             for(int index=0;index<labels.length;index++){

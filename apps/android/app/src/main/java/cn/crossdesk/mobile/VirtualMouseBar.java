@@ -27,6 +27,7 @@ final class VirtualMouseBar extends LinearLayout {
     private final MobileUi ui;
     private final TextView[] keys = new TextView[3];
     private int generation;
+    private float cursorScale = 1;
 
     VirtualMouseBar(MobileUi ui, RemoteMouseInput input) {
         super(ui.context); this.ui = ui; this.input = input;
@@ -59,11 +60,17 @@ final class VirtualMouseBar extends LinearLayout {
         setContentDescription(L10n.tr("虚拟鼠标"));
     }
 
+    void setCursorScale(float scale) {
+        if (cursorScale == scale) return;
+        cursorScale = scale;
+        invalidate();
+    }
+
     void drawPointer(Canvas canvas, float tipX, float tipY) {
         int saved = canvas.save();
         float density = getResources().getDisplayMetrics().density;
         canvas.translate(tipX, tipY);
-        canvas.scale(density, density);
+        canvas.scale(density * cursorScale, density * cursorScale);
         pointerPaint.setStrokeWidth(1f);
         pointerPaint.setColor(Color.BLACK);
         pointerPaint.setStyle(Paint.Style.STROKE);

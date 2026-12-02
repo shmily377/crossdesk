@@ -32,6 +32,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     private VirtualMouseBar virtualMouse;
     private float virtualX = Float.NaN, virtualY, barMaxX, barMaxY;
     private boolean showHardwareCursor;
+    private float cursorScale = 1;
 
     private final GestureDetector gestures;
     private final int dragSlop;
@@ -59,10 +60,17 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
     void positionMouseBar(VirtualMouseBar bar, float maxX, float maxY) {
         if (bar == null && virtualMouse == null) return;
         virtualMouse = bar;
+        if (bar != null) bar.setCursorScale(cursorScale);
         barMaxX = Math.max(0, maxX);
         barMaxY = Math.max(0, maxY);
         if (bar == null) viewport.constrainOffset();
         applyViewport();
+    }
+    void setCursorScale(float scale) {
+        if (cursorScale == scale) return;
+        cursorScale = scale;
+        if (virtualMouse != null) virtualMouse.setCursorScale(scale);
+        cursor.invalidate();
     }
 
     private void aimMouseBar() {
@@ -239,11 +247,11 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
                 virtualX = active.normalizedX(barMaxX - 8 * density);
                 virtualY = active.normalizedY(tipMaxY - 16 * density);
             }
-            if (!active.fixedPicture()) active.fitMouseBar(virtualX, virtualY, barMaxX, tipMaxY);
+            if (!active.fixedPicture() && active.keyboardVisible()) active.fitMouseBar(virtualX, virtualY, barMaxX, tipMaxY);
             float barX = active.left() + virtualX * active.width();
             float tipY = active.top() + virtualY * active.height();
             float barY = tipY + lift;
-            if (active.fixedPicture()) {
+            if (active.fixedPicture() || !active.keyboardVisible()) {
                 // Dock the keys above the pointer when they no longer fit below it.
                 // Only the bar is constrained. The remote hotspot can reach every pixel.
                 float above = tipY - lift - virtualMouse.getLayoutParams().height;
@@ -542,7 +550,7 @@ final class RemoteVideoView extends FrameLayout implements SurfaceHolder.Callbac
             }
             int saved=canvas.save();
             canvas.translate(viewport.left()+x*viewport.width(),viewport.top()+y*viewport.height());
-            float density=getResources().getDisplayMetrics().density;canvas.scale(density,density);
+            float density=getResources().getDisplayMetrics().density;canvas.scale(density*cursorScale,density*cursorScale);
             // Anchor the arrow tip to the same normalized coordinate sent to the desktop.
             canvas.translate(-arrowWidth*.08f,-arrowHeight*.04f);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.75f);paint.setColor(Color.BLACK);canvas.drawPath(arrow,paint);

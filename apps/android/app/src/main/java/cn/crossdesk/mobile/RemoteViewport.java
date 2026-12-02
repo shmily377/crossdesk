@@ -36,6 +36,7 @@ final class RemoteViewport {
     boolean isZoomed() { return scale > 1.001f; }
     boolean fixedPicture() { return fixedPicture; }
     void setFixedPicture(boolean value) { fixedPicture = value; }
+    boolean keyboardVisible() { return keyboardInset > 0; }
 
     boolean contains(float x, float y) {
         return baseWidth > 0 && baseHeight > 0 &&
@@ -81,7 +82,7 @@ final class RemoteViewport {
     }
 
     void panForPointer(float nextX, float nextY, float previousY, float dy, float inset) {
-        if (fixedPicture || baseHeight == 0) return;
+        if (fixedPicture || baseHeight == 0 || keyboardInset <= 0) return;
         float overflowY = pointerOverflow(top() + previousY * height(), dy,
             Math.max(0, top()), Math.min(containerHeight, top() + height()));
         float panX = 0, panY = -overflowY;
